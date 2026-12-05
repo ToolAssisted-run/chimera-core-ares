@@ -286,6 +286,10 @@ accepts any of them; a frontend older than that key ignores it and still
 matches `sha1`. The Game Boy Color's boot ROM is dumped with and without
 the 256-byte cartridge header in the middle, so both copies are listed.
 
+With `megaCdBios.japan` and a disc in `tests/local/MCD/`, the leg
+`a Japanese Mega CD BIOS shows its title on a Japanese console and stops on
+an export one` runs, with the Japanese machine compared in both flavours.
+
 **With content of your own** in `tests/local/<MACHINE>/` (gitignored), one
 directory per machine id, legs of the same kinds run for: `NGPC`, `PCE`,
 `SGX`, `SFC`, `BSX` (run on the Super Famicom), `32X`, `MSX`, `MSX2`,
@@ -380,7 +384,7 @@ SHA-1; Chimera asks for it and pins it by hash.
 | Neo Geo AES | `ngBios` |
 | Super Famicom / SNES | `sfcIpl` |
 | Mega Drive 32X | `m32xVector`, `m32xBootM`, `m32xBootS` |
-| Mega CD / Sega CD | `megaCdBios`: one of three, chosen by the Which Mega CD BIOS setting |
+| Mega CD / Sega CD | `megaCdBios`: one of three, chosen by the Which Mega CD BIOS setting. With the Japanese one the machine is a Japanese console |
 | Mega CD 32X / Sega CD 32X | the Mega CD's and the 32X's |
 | PC Engine CD / TurboDuo | `pceSystemCard`: one of six, chosen by the Which System Card setting |
 | Nintendo 64DD | `n64ddIpl`: the drive's IPL ROM (4 MB) |

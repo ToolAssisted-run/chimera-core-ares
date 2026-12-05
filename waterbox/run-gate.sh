@@ -796,6 +796,60 @@ with_local rerecord   MCD32X --frames 200
 with_local rewind     MCD32X 120 --frames 400
 
 echo
+echo "== a Japanese Mega CD BIOS gets a Japanese console =="
+# chimera#725. A Japanese Mega CD BIOS from v1.00O on reads the console's region
+# and, on an export console, stops at a cyan screen that says "ERROR! THIS IS AN
+# NTSC-COMPATIBLE MEGA-CD FOR EXCLUSIVE USE IN JAPAN AND SOUTHEAST ASIA". With
+# mcd.bios=japan the machine is Japanese and the BIOS shows its title screen.
+# The leg reads which off frame 900, by how many colours it has, for the same
+# BIOS on both consoles, so the export run is its own control; and the
+# Japanese machine must be the same in both flavours. Needs the Japanese BIOS
+# and a disc: the BIOS starts only with one in the tray.
+jpfw="$root/tests/firmware/megaCdBios.japan"
+jpdisc="$(local_content MCD)"
+if [ -f "$jpfw" ] && [ -n "$jpdisc" ] && [ -d "$jpdisc" ] && [ -n "$(medium_in_dir "$jpdisc")" ]; then
+	cue="$jpdisc/$(medium_in_dir "$jpdisc")"
+	colours() {
+		python3 -c 'import sys
+d = open(sys.argv[1], "rb").read()
+p = d.split(b"\n", 3)[3]
+print(len({p[i:i + 3] for i in range(0, len(p), 3)}))' "$1" 2>/dev/null || echo 0
+	}
+	rm -f "$work/jp.ppm" "$work/export.ppm"
+	"$native" --machine MCD --set mcd.bios=japan --firmware "$jpfw" --rom "$cue" --quiet \
+		--frames 901 --dump-frame 900 --dump-to "$work/jp.ppm" >/dev/null 2>&1
+	"$native" --machine MCD --firmware "$jpfw" --rom "$cue" --quiet \
+		--frames 901 --dump-frame 900 --dump-to "$work/export.ppm" >/dev/null 2>&1
+	jp="$(colours "$work/jp.ppm")"
+	ex="$(colours "$work/export.ppm")"
+	if [ "$jp" -gt 16 ] && [ "$ex" -le 8 ]; then
+		say_pass "a Japanese Mega CD BIOS shows its title on a Japanese console and stops on an export one"
+		echo "     frame 900: $jp colours on the Japanese console, $ex on the export one"
+	else
+		say_fail "a Japanese Mega CD BIOS shows its title on a Japanese console and stops on an export one" \
+			"frame 900: $jp colours on the Japanese console (more than 16 wanted), $ex on the export one (8 or fewer wanted)"
+	fi
+	rm -rf "$work/w"; mkdir -p "$work/w"
+	for f in "$jpdisc"/*; do
+		[ -f "$f" ] && ln -s "$(cd "$(dirname "$f")" && pwd)/$(basename "$f")" "$work/w/$(basename "$f")"
+	done
+	printf '{"rom":["%s"]}' "$(medium_in_dir "$jpdisc")" > "$work/w/slots"
+	printf '{"machine":"mcd","mcd.bios":"japan"}' > "$work/w/settings"
+	cp "$jpfw" "$work/w/megaCdBios"
+	a="$("$native" --machine MCD --set mcd.bios=japan --firmware "$jpfw" --rom "$cue" --quiet --frames 600 | tail -1)"
+	b="$("$runwbx" "$wbx" "$work/w" --machine MCD --rom "$work/w/$(medium_in_dir "$jpdisc")" --quiet --frames 600 | tail -1)"
+	if is_digest "$a" && [ "$a" = "$b" ]; then
+		say_pass "the Japanese Mega CD (native == sandbox)"
+		echo "     $a"
+	else
+		say_fail "the Japanese Mega CD (native == sandbox)" "native  $a
+     sandbox $b"
+	fi
+else
+	echo "SKIP the Japanese Mega CD (needs tests/firmware/megaCdBios.japan and a disc in tests/local/MCD)"
+fi
+
+echo
 echo "== a machine put back to a frame it has left =="
 rewind "N64 helloworld-cpu" N64 helloworld-cpu.n64 60  --frames 130
 rewind "N64 input, A held"  N64 input-cpu.n64      120 --frames 200 --hold "P1 Gamepad A"

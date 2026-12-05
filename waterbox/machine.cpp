@@ -913,6 +913,14 @@ namespace machine
 		}
 
 		const char *name = g_pal ? g_spec->configPal : g_spec->configNtsc;
+		/* The Japanese form, where the machine has one and its setting asks
+		 * for it (machines.h, configNtscJ): an NTSC machine only */
+		if (!g_pal && g_spec->configNtscJ != nullptr && g_spec->ntscJSetting != nullptr && config.lookupSetting != nullptr)
+		{
+			char value[64];
+			if (config.lookupSetting(g_spec->ntscJSetting, value, (int)sizeof value) && !strcmp(value, g_spec->ntscJValue))
+				name = g_spec->configNtscJ;
+		}
 		if (name == nullptr) name = g_spec->configNtsc ? g_spec->configNtsc : g_spec->configPal;
 		if (!g_spec->load(g_root, name)) return fail("error.not_built");
 

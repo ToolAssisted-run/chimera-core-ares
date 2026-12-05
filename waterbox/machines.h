@@ -200,6 +200,20 @@ namespace machines
 		 * that was handed nothing still makes a cartridge node - the machine
 		 * then believes a cartridge is in and reads one that has no ROM. */
 		const char *portLeftEmpty;
+
+		/* A Japanese form of the machine, and the setting that picks it: ares'
+		 * name for it, then the setting's key and the value that means "a
+		 * Japanese console". Null for a machine with no such form.
+		 *
+		 * A Mega CD's BIOS is region specific, and a Japanese one from v1.00O on
+		 * reads the console's region and stops with "ERROR! THIS IS AN
+		 * NTSC-COMPATIBLE MEGA-CD FOR EXCLUSIVE USE IN JAPAN AND SOUTHEAST ASIA"
+		 * on an export console (the version register's bit 7, ares/md/cpu/io.cpp).
+		 * So the Japanese BIOS gets a Japanese console, as it would have in
+		 * Japan; a PAL machine stays PAL (chimera#725). */
+		const char *configNtscJ;
+		const char *ntscJSetting;
+		const char *ntscJValue;
 	};
 
 	/* Ordered as a person would look for them, not as ares stores them. */
@@ -407,7 +421,9 @@ namespace machines
 			{"MCD", "Mega CD / Sega CD", "Mega CD", "Mega CD", ares::MegaDrive::load,
 			 "[Sega] Mega CD (NTSC-U)", "[Sega] Mega CD (PAL)",
 			 1280, 480, 292, 224, "cue chd", nullptr, "megaCdBios", false,
-			 0, 0, 0, 0, nullptr, nullptr, nullptr, "Mega CD Disc"},
+			 0, 0, 0, 0, nullptr, nullptr, nullptr, "Mega CD Disc",
+			 nullptr, nullptr, nullptr, nullptr,
+			 "[Sega] Mega CD (NTSC-J)", "mcd.bios", "japan"},
 
 			{"PCE", "PC Engine / TurboGrafx-16", "PC Engine", "PC Engine",
 			 ares::PCEngine::load, "[NEC] TurboGrafx 16 (NTSC-U)", nullptr,
@@ -432,7 +448,9 @@ namespace machines
 			 ares::MegaDrive::load,
 			 "[Sega] Mega CD 32X (NTSC-U)", "[Sega] Mega CD 32X (PAL)",
 			 1280, 480, 292, 224, "cue chd", nullptr, "megaCdBios", false,
-			 0, 0, 0, 0, nullptr, nullptr, kMegaCD32XFirmware, "Mega CD Disc"},
+			 0, 0, 0, 0, nullptr, nullptr, kMegaCD32XFirmware, "Mega CD Disc",
+			 nullptr, nullptr, nullptr, nullptr,
+			 "[Sega] Mega CD 32X (NTSC-J)", "mcd.bios", "japan"},
 
 			{"PCECD", "PC Engine CD / TurboDuo", "PC Engine", "PC Engine CD",
 			 ares::PCEngine::load, "[NEC] TurboDuo (NTSC-U)", nullptr,

@@ -1714,3 +1714,57 @@ The gate had no Color leg, which is why none of this showed: `gbBoot` unlocked t
 Measured: the core gate is 45 passed, 0 failed with real dumps in `tests/firmware/` (`gbBoot` and `gbcBoot`). The five Game Boy Color legs pass - compare with and without Start held, the memory tool, the savestate round trip and input discipline - and the Game Boy legs pass unchanged, so the trim did not disturb the machine that has no gap. The trim itself is checked against ares' own files rather than by eye: trimming the Rev 1 dump gives `24DC297F...` and trimming CGB-0 gives `6F4115B7...`, exactly ares' `boot.cgb-1.rom` and `boot.cgb-0.rom`, which are the layouts `ares/gb/cartridge/memory.cpp` maps. The declaration now says 2304 bytes, `1293D68B...`, with `DF5A0D2D...` in `sha1s`.
 
 Not proved here: the frontend gate, which needs Chimera's Qt window and was not built on this machine - the package through the window is CI's; and CGB-0 as the supplied file, since only Rev 1 was booted (the trim is the same code, and CGB-0's trimmed hash is the one ares itself carries).
+
+## 2026-12-05: a Japanese Mega CD BIOS gets a Japanese console (chimera#725)
+
+The Mega CD and the Mega CD 32X were built as a USA console, or a PAL one,
+and never as a Japanese one: `machines.h` named `[Sega] Mega CD (NTSC-U)` and
+`(PAL)` only. A Mega Drive tells a program which kind it is in bit 7 of its
+version register (`ares/md/cpu/io.cpp`: 0 Japan, 1 export). A Japanese Mega
+CD BIOS from v1.00O on reads that bit and, on an export console, stops at a
+cyan screen: "ERROR! THIS IS AN NTSC-COMPATIBLE MEGA-CD FOR EXCLUSIVE USE IN
+JAPAN AND SOUTHEAST ASIA". That included the BIOS the package pins for the
+`japan` choice of Which Mega CD BIOS (v1.00S, `230EBFC4...`), so that choice
+could not start anything. Found while testing the BIOS files for chimera#725;
+the owner decided to fix it in the same batch (user-decided, 2026-12-04:
+"Fix in this batch").
+
+**The change.** A machine in `machines.h` may name a Japanese form and the
+setting that picks it (`configNtscJ`, `ntscJSetting`, `ntscJValue`). The Mega
+CD's is `[Sega] Mega CD (NTSC-J)` and the Mega CD 32X's `[Sega] Mega CD 32X
+(NTSC-J)`, both in ares' own list of machines, picked when `mcd.bios` is
+`japan` on an NTSC machine. A PAL machine stays PAL, and the USA and
+European choices are the machines they were. The guest reads the setting
+from the project's settings, as it reads the others; `run-native` takes it as
+`--set mcd.bios=japan`. A project made before with `mcd.bios` at `japan` now
+starts on a Japanese console. Before, it stopped at the error screen, so no
+movie made on it could have played anything.
+
+**Measured** on the native reference, with the USA disc Ecco the Dolphin in
+the tray (no Japanese disc was at hand). On the Japanese console, at frame
+900 every Japanese dump that was tried shows its own title screen: v1.00S,
+v1.00P, v1.00O, v1.00L, v1.00G, v1.00C, v1.11, Rev A, Mega-CD 2 v2.00C, the
+Aiwa CSD-GM1's v2.11C, the Asian v1.00S and both Wondermegas. After Start
+each one but the Wondermega M2 reaches its CD player and reads the disc's 16
+tracks; a USA disc does not start on a Japanese BIOS, as on the real
+console. The Wondermega M2 shows "door open" and no disc, as the X'Eye (its
+USA twin) does on the USA console. On the USA console v1.00S still stops at
+the error screen, and a USA BIOS on the Japanese console stops at its own:
+"THIS IS AN NTSC-COMPATIBLE SEGA-CD FOR USE IN NTSC REGIONS OTHER THAN JAPAN
+AND SOUTHEAST ASIA".
+
+**The gate** has two new legs, run with `tests/firmware/megaCdBios.japan`
+and a disc in `tests/local/MCD/`: `a Japanese Mega CD BIOS shows its title on
+a Japanese console and stops on an export one`, which counts the colours of
+frame 900 (34 on the Japanese console, 2 on the export one, the cyan error
+screen's), and `the Japanese Mega CD (native == sandbox)`. Each was broken on
+purpose once: without the Japanese form the first fails (2 colours on both
+consoles), and with the sandbox not told `mcd.bios` the second fails.
+The whole gate: 75 passed, 0 failed, with every BIOS the package declares in
+`tests/firmware/` and only the Mega CD disc in `tests/local/`, so the other
+machines' local legs were skipped. Chimera's contract tests passed on the
+package, and the frontend gate: 7 passed, 0 failed, 1 skipped (the
+PlayStation's, which needs a project with a file).
+
+Not proved: a Japanese game, since none was booted; the Mega CD 32X's
+Japanese form, which was built but not run (no Mega CD 32X disc).
