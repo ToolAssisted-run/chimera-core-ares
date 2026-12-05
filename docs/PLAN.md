@@ -1768,3 +1768,100 @@ PlayStation's, which needs a project with a file).
 
 Not proved: a Japanese game, since none was booted; the Mega CD 32X's
 Japanese form, which was built but not run (no Mega CD 32X disc).
+
+## 2026-12-05: the Mega CD BIOS takes any file and names its known dumps (chimera#725)
+
+Each region's `megaCdBios` entry pinned one dump, and Chimera's New Project
+took no other file. The USA one, `5A8C4B91...`, is the v2.00 that MAME calls
+a verified dump, and few people have it: the "v2.00 (U) [!]" file that
+collections pass around is `BD3EE0C8...`, a bad dump. Issue 725's reporter
+had the USA v2.00W (`5ADB6C3A...`), a good dump that works in other
+emulators and in ares, and New Project refused it.
+
+The owner decided: "Accept custom BIOSes, still provide hash/names for known
+ones", and in Chimera "Add acceptAny + names" (user-decided, 2026-12-04). So
+each region's entry now says `"acceptAny": true`: any file of 131072 bytes
+is taken, the project pins its hash, and a movie replays with the same file.
+The known good dumps are named, so Chimera finds them by hash and says which
+one it found: the pinned one by the entry's `label`, the others as
+`{"sha1", "label"}` items of `sha1s`, from
+`tests/firmware/megaCdBios.<region>.known` (`gen-config.py`,
+`FIRMWARE_ACCEPT_ANY`). A name is a key of the package's tables, as every
+firmware label is (`firmware.megacdbios.dump.sega_cd_2_usa_v2_00w`), and it
+reads the same in all 26 of them, being a product's name. The three values of Which Mega CD BIOS, the hashes
+they pin and the default are what they were, so a project made before finds
+its file as it did. The core reads the BIOS as it is given
+(`mia/system/mega-cd.cpp`), whatever its hash.
+
+**The known dumps.** Each was checked against MAME (`mdconsole.cpp`, where a
+few are kept with each 16-bit word's bytes swapped, so those were compared
+swapped) and BizHawk (`FirmwareDatabase.cs`), and booted on the native
+reference. "Boots" is a USA disc started (Ecco the Dolphin), "menu" is the
+BIOS's own title screen and CD player with the disc read: a disc of another
+region does not start, as on the real console, and no European or Japanese
+disc was at hand.
+
+| Region | SHA-1 | Name | References | On ares |
+| --- | --- | --- | --- | --- |
+| USA | `5A8C4B91D3034C1448AAC4B5DC9A6484FCE51636` | Sega CD 2 (USA) v2.00, pinned | MAME (verified), BizHawk | boots |
+| USA | `F4F315ADCEF9B8FEB0364C21AB7F0EAF5457F3ED` | Sega CD (USA) v1.10 | MAME, BizHawk | boots |
+| USA | `C5C24E6439A148B7F4C7EA269D09B7A23FE25075` | Sega CD (USA) v1.00 | BizHawk | boots |
+| USA | `5ADB6C3AF218C60868E6B723EC47E36BBDF5E6F0` | Sega CD 2 (USA) v2.00W | MAME, BizHawk | boots |
+| USA | `328A3228C29FBA244B9DB2055ADC1EC4F7A87E6B` | Sega CD 2 (USA) v2.11X | MAME, BizHawk | boots |
+| USA | `2B125C0545AFA089B617F2558E686EA723BDC06E` | Genesis CDX (USA) v2.21X | MAME, BizHawk | boots |
+| Europe | `7063192AE9F6B696C5B81BC8F0A9FE6F0C400E58` | Mega-CD 2 (Europe) v2.00, pinned | MAME (swapped), BizHawk | menu |
+| Europe | `F891E0EA651E2232AF0C5C4CB46A0CAE2EE8F356` | Mega-CD (Europe) v1.00 | MAME, BizHawk | menu |
+| Europe | `F5F60F03501908962446EE02FC27D98694DD157D` | Mega-CD 2 (Europe) v2.00W | MAME (swapped), BizHawk | menu |
+| Europe | `9DE4EDA59F544DB2D5FD7E6514601F7B648D8EB4` | Mega-CD 2 (Europe) v2.11X | MAME (swapped); BizHawk calls it v2.21 | menu |
+| Europe | `75548AC9AAA6E81224499F9A1403B2B42433F5B7` | Multi-Mega (Europe) v2.21X | MAME, BizHawk | menu |
+| Japan | `230EBFC49DC9E15422089474BCC9FA040F2C57EB` | Mega-CD (Japan) v1.00S, pinned | MAME (swapped), BizHawk | menu |
+| Japan | `4846F448160059A7DA0215A5DF12CA160F26DD69` | Mega-CD (Japan) v1.00P | MAME, BizHawk | menu |
+| Japan | `9E1495E62B000E1E1C868C0F3B6982E1ABBB8A94` | Mega-CD (Japan) v1.00O | MAME (swapped), BizHawk | menu |
+| Japan | `0D5485E67C3F033C41D677CC9936AFD6AD618D5F` | Mega-CD (Japan) v1.00L | MAME (swapped), BizHawk | menu |
+| Japan | `6A40A5CEC00C3B49A4FD013505C5580BAA733A29` | Mega-CD (Japan) v1.00G | MAME (swapped), BizHawk | menu |
+| Japan | `F30D109D1C2F7C9FEAF38600C65834261DB73D1F` | Mega-CD (Japan) v1.00C | MAME; BizHawk calls it Beta | menu |
+| Japan | `204758D5A64C24E96E1A9FE6BD82E1878FEF7ADE` | Mega-CD (Japan) v1.11 | MAME, BizHawk | menu |
+| Japan | `062E6A912E3683F7F127CBFD6314B44F93C42DB7` | Mega-CD (Japan) Rev A | BizHawk | menu |
+| Japan | `D203CFE22C03AE479DD8CA33840CF8D9776EB3FF` | Mega-CD 2 (Japan) v2.00C | MAME (swapped), BizHawk | menu |
+| Japan | `219D284DCF63CE366A4DC6D1FF767A0D2EEA283D` | Aiwa CSD-GM1 (Japan) v2.11C | MAME, BizHawk | menu |
+| Japan | `3FC9358072F74BD24E3E297EA11B2BF15A7AF891` | Wondermega (Japan) v1.00W | MAME, BizHawk | menu |
+| Japan | `E4193C6AE44C3CEA002707D2A88F1FBCCED664DE` | Mega-CD (Asia) v1.00S | MAME, BizHawk | menu |
+
+The Japanese ones were run on the Japanese console that the commit before
+this one added; on the export console most of them stop at the region error.
+
+**Left out**, so Chimera takes them only as a file of the person's own:
+the dumps BizHawk marks bad or hacked (`BD3EE0C8`, the "v2.00 (U) [!]"
+above, whose title screen is broken on ares and which runs eleven times
+slower there; `2F397218`, black; `27358448`, `0CCB6A35`, `830B4141`,
+`523B3125` (often passed around as the European v2.00W), `0CBA6B33`,
+`CFCF092E`, `45134EF8`, `73FC9C01`, `DC68146A`, `762D20EB`, and `2BD871E5`,
+which is 131074 bytes); the JVC X'Eye's (`651F14D5`) and the Wondermega M2's
+(`B3F32E40`), which on ares never see the disc ("door open"); and the
+LaserActive's, which is another machine and stops at its own menu.
+
+**Tested.** The core gate: 76 passed, 0 failed, with every BIOS the package
+declares and the USA disc (the other machines' local legs skipped, no
+content). Its new leg, `every region's Mega CD BIOS takes any file and names
+its known dumps`, reads the committed declaration, so it runs on CI too; it
+was broken on purpose three ways and failed each time (a region without
+`acceptAny`, a bad dump named, a pinned hash moved). Chimera's contract
+tests passed on the package, both from a Chimera with `acceptAny` (which also
+checks the names are keys and the hashes well formed) and from one without
+it (a0b446f8). The frontend gate: 7 passed, 0 failed, 1 skipped.
+
+Through Chimera's own New Project and Firmware window view models, with this
+package (a check written for it, not part of either repository): the
+reporter's dump, renamed, is found by its hash and named ("found: a renamed
+bios.bin (Sega CD 2 (USA) v2.00W)"); `BD3EE0C8`, a 128 KiB file the package
+does not name, is taken as the person's own, with the line that says so; a
+131074-byte file is refused ("is 131074 bytes, and this firmware is 131072
+bytes"); and the Firmware window names the known dump it finds.
+
+On a Chimera without `acceptAny` the package behaves as the one before it:
+the key is ignored, a named item of `sha1s` is skipped, and each region takes
+only the dump it pins.
+
+Not proved: a European or a Japanese game, since none was booted; a project
+made and replayed with a file of the person's own through the window (the
+view models were driven, the window was not).

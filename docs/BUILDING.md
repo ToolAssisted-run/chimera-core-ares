@@ -252,6 +252,8 @@ repository and free to distribute (`tests/content/README.md`). These run:
   BIOS is rebuilt and re-enumerated and must equal what is committed, and
   the generated files must be what `waterbox/gen-config.py` writes. It
   prints how many machines were skipped for want of a BIOS;
+- `every region's Mega CD BIOS takes any file and names its known dumps`:
+  read off the committed `waterbox.config` (chimera#725);
 - the Nintendo 64 legs, on `helloworld-cpu.n64`, `helloworld-rdp.n64` and
   `input-cpu.n64`: every kind of leg above; buttons and the analogue stick
   each make a different machine; every stick byte reaches the machine
@@ -285,6 +287,16 @@ it lists the other dumps of the same file, one a line, as
 accepts any of them; a frontend older than that key ignores it and still
 matches `sha1`. The Game Boy Color's boot ROM is dumped with and without
 the 256-byte cartridge header in the middle, so both copies are listed.
+
+The Mega CD's BIOS takes any file of its size (`"acceptAny"`, chimera#725),
+and its known dumps are named. For it, `tests/firmware/megaCdBios.<region>.known`
+lists the region's other known good dumps, and the text after `#` on each
+line is the dump's name, for example
+`5ADB6C3AF218C60868E6B723EC47E36BBDF5E6F0 # Sega CD 2 (USA) v2.00W`.
+They become `{"sha1", "label"}` items of the entry's `sha1s`. A line with no
+name stops `gen-config.py`. The name of the dump each region pins is in
+`FIRMWARE_VARIANTS` in `gen-config.py`. `docs/PLAN.md` lists every dump and
+why each was taken or left out.
 
 With `megaCdBios.japan` and a disc in `tests/local/MCD/`, the leg
 `a Japanese Mega CD BIOS shows its title on a Japanese console and stops on
@@ -384,7 +396,7 @@ SHA-1; Chimera asks for it and pins it by hash.
 | Neo Geo AES | `ngBios` |
 | Super Famicom / SNES | `sfcIpl` |
 | Mega Drive 32X | `m32xVector`, `m32xBootM`, `m32xBootS` |
-| Mega CD / Sega CD | `megaCdBios`: one of three, chosen by the Which Mega CD BIOS setting. With the Japanese one the machine is a Japanese console |
+| Mega CD / Sega CD | `megaCdBios`: one of three, chosen by the Which Mega CD BIOS setting. Any file of 128 KiB is taken; the known good dumps are found and named. With the Japanese one the machine is a Japanese console |
 | Mega CD 32X / Sega CD 32X | the Mega CD's and the 32X's |
 | PC Engine CD / TurboDuo | `pceSystemCard`: one of six, chosen by the Which System Card setting |
 | Nintendo 64DD | `n64ddIpl`: the drive's IPL ROM (4 MB) |

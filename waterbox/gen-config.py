@@ -489,9 +489,11 @@ FIRMWARE_VARIANTS = {
         "Japanese game the Japanese Mega CD BIOS and a European game the "
         "European one. The Model 1 and Model 2 versions show a different "
         "menu, and games behave the same on both.", [
-        ("usa", "SCD_m2_us_200.bin"),
-        ("japan", "MCD_jp_100s.bin"),
-        ("europe", "MCD_eu_200.bin"),
+        # (the setting's value, the file name the package suggests, and the
+        # name of the dump the package pins, for a BIOS that takes any file)
+        ("usa", "SCD_m2_us_200.bin", "Sega CD 2 (USA) v2.00"),
+        ("japan", "MCD_jp_100s.bin", "Mega-CD (Japan) v1.00S"),
+        ("europe", "MCD_eu_200.bin", "Mega-CD 2 (Europe) v2.00"),
     ]),
     "pceSystemCard": ("pcecd.card", "Which System Card",
         "Which System Card is in the card slot. The card is what reads the "
@@ -508,6 +510,25 @@ FIRMWARE_VARIANTS = {
         ("games-express", "gecard.pce"),
     ]),
 }
+
+
+# A BIOS that exists in many versions and dumps, where no list of hashes can be
+# complete: the package names the known good dumps and takes any other file of
+# the right size as the person's own ("acceptAny", user-decided in Chimera on
+# 2026-12-04, chimera#725). Each known dump other than the one pinned is a line
+# of tests/firmware/<id>.<value>.known, "<sha1> # its name", and goes into the
+# entry's sha1s with its name. A Mega CD runs with whatever BIOS it is given
+# (mia/system/mega-cd.cpp reads the file as it is).
+FIRMWARE_ACCEPT_ANY = {"megaCdBios"}
+
+
+def dump_name(fwid, name):
+    """A known dump's name, as a key of the package's tables (a firmware
+    label is one, chimera docs/translations.md): "Sega CD 2 (USA) v2.00W" is
+    firmware.megacdbios.dump.sega_cd_2_usa_v2_00w. A name is a product's,
+    and reads the same in every language."""
+    slug = lambda t: re.sub(r"[^a-z0-9]+", "_", t.lower()).strip("_")
+    return text("firmware." + slug(fwid) + ".dump." + slug(name), name)
 
 
 def firmware_variant_settings(firmware, declared_ids):
@@ -569,7 +590,7 @@ def render_firmware(machines, already=None):
         display, description, name = FIRMWARE_TEXT[fwid]
         base = {"setting": "machine", "in": sorted(set(machineIds))}
 
-        def declare(path, entry_name, extra=None, missing_key=None):
+        def declare(path, entry_name, extra=None, missing_key=None, label=None):
             if not os.path.exists(path):
                 cached = known.get((fwid, entry_name))
                 if cached is not None:
@@ -592,6 +613,13 @@ def render_firmware(machines, already=None):
             # left out by others - so the files hash differently while being the
             # same ROM. Chimera accepts any of them; a frontend older than that
             # key ignores it and still matches "sha1".
+            # A BIOS that takes any file names its known dumps: the pinned one
+            # by the entry's label, each other one by its line's comment.
+            any_file = fwid in FIRMWARE_ACCEPT_ANY
+            if any_file:
+                if label:
+                    entry["label"] = dump_name(fwid, label)
+                entry["acceptAny"] = True
             others = []
             sidecar = path + ".known"
             if os.path.exists(sidecar):
@@ -600,8 +628,12 @@ def render_firmware(machines, already=None):
                     if not token or len(token[0]) != 40:
                         continue
                     other = token[0].upper()
-                    if other != sha1 and other not in others:
-                        others.append(other)
+                    if other == sha1 or other in [o["sha1"] if isinstance(o, dict) else o for o in others]:
+                        continue
+                    name = line.split("#", 1)[1].strip() if "#" in line else ""
+                    if any_file and not name:
+                        raise SystemExit(f"{sidecar}: {other} has no name after '#'")
+                    others.append({"sha1": other, "label": dump_name(fwid, name)} if any_file else other)
             if others:
                 entry["sha1s"] = others
             entry["name"] = entry_name
@@ -616,12 +648,14 @@ def render_firmware(machines, already=None):
             present = [v for v in forms
                        if os.path.exists(os.path.join(HERE, "..", "tests", "firmware",
                                                       f"{fwid}.{v[0]}"))]
-            for value, filename in forms:
+            for form in forms:
+                value, filename = form[0], form[1]
+                label = form[2] if len(form) > 2 else None
                 path = os.path.join(HERE, "..", "tests", "firmware", f"{fwid}.{value}")
                 # One variant present needs no setting to choose it, so it is
                 # declared plainly and the package stays simple.
                 extra = {"setting": key, "is": value} if len(present) > 1 else None
-                if declare(path, filename, extra):
+                if declare(path, filename, extra, label=label):
                     declared += 1
             if declared:
                 continue

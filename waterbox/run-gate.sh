@@ -796,6 +796,58 @@ with_local rerecord   MCD32X --frames 200
 with_local rewind     MCD32X 120 --frames 400
 
 echo
+echo "== the Mega CD BIOS: any file, its known dumps named =="
+# chimera#725 (user-decided in Chimera, 2026-12-04): each region's entry takes
+# any file of a BIOS's size ("acceptAny") and names the known good dumps, the
+# one it pins by its label and the others in "sha1s". The pinned hashes stay
+# what they were, so a project made before still finds its file; and no dump
+# known to be bad is named, nor a BIOS ares does not run as a Mega CD: the
+# X'Eye's and the Wondermega M2's (they never see the disc) and a LaserActive's.
+# Read off the committed waterbox.config, so it runs anywhere.
+if out="$(python3 - "$here/waterbox.config" <<'PY'
+import json, re, sys
+cfg = json.load(open(sys.argv[1]))
+pinned = {"usa": "5A8C4B91D3034C1448AAC4B5DC9A6484FCE51636", "japan": "230EBFC49DC9E15422089474BCC9FA040F2C57EB",
+          "europe": "7063192AE9F6B696C5B81BC8F0A9FE6F0C400E58"}
+left_out = ["BD3EE0C8", "2F397218", "27358448", "0CCB6A35", "830B4141", "523B3125", "0CBA6B33", "CFCF092E", "45134EF8",
+            "73FC9C01", "DC68146A", "762D20EB", "2BD871E5", "651F14D5", "B3F32E40", "AA811861", "8AF16222", "B3B1D880",
+            "26237B33"]
+wrong, named = [], 0
+regions = {}
+for e in cfg["firmware"]:
+    if e["id"] != "megaCdBios":
+        continue
+    region = next((c["is"] for c in (e.get("requiredWhen") or {}).get("all", []) if c.get("setting") == "mcd.bios"), "?")
+    regions[region] = e
+    if e.get("acceptAny") is not True:
+        wrong.append(region + ": does not take any file (acceptAny)")
+    if e.get("size") != 131072:
+        wrong.append(region + ": its size is not 131072")
+    if e.get("sha1") != pinned.get(region):
+        wrong.append(region + ": pins " + str(e.get("sha1")) + ", not " + str(pinned.get(region)))
+    if not e.get("label"):
+        wrong.append(region + ": the dump it pins has no name (label)")
+    for item in e.get("sha1s", []):
+        if not isinstance(item, dict) or not re.fullmatch(r"[0-9A-F]{40}", item.get("sha1", "")) or not item.get("label"):
+            wrong.append(region + ": " + json.dumps(item) + " is not a named dump")
+        else:
+            named += 1
+    for h in [e.get("sha1", "")] + [i.get("sha1", "") if isinstance(i, dict) else i for i in e.get("sha1s", [])]:
+        if h[:8] in left_out:
+            wrong.append(region + ": names " + h + ", which is left out")
+if sorted(regions) != ["europe", "japan", "usa"]:
+    wrong.append("the regions are " + ", ".join(sorted(regions)))
+print("\n     ".join(wrong) if wrong else "3 regions, each pinning what it did, %d more dumps named" % named)
+sys.exit(1 if wrong else 0)
+PY
+)"; then
+	say_pass "every region's Mega CD BIOS takes any file and names its known dumps"
+	echo "     $out"
+else
+	say_fail "every region's Mega CD BIOS takes any file and names its known dumps" "$out"
+fi
+
+echo
 echo "== a Japanese Mega CD BIOS gets a Japanese console =="
 # chimera#725. A Japanese Mega CD BIOS from v1.00O on reads the console's region
 # and, on an export console, stops at a cyan screen that says "ERROR! THIS IS AN
