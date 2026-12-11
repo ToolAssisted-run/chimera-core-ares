@@ -22,6 +22,7 @@
 #include "software-rdp.h"
 
 #include <mia/mia.hpp>
+#include <emulibc.h>
 
 #include <string.h>
 #include <string>
@@ -71,9 +72,15 @@ namespace
 	int16_t g_audio[MaxSamplesPerFrame * 2];
 	int g_audioSamples = 0;
 
-	uint32_t g_video[VideoWidthMax * VideoHeightMax];
-	int g_videoWidth = 0, g_videoHeight = 0;
-	bool g_rendering = true;
+	/* The picture handed out, its size and the drawing switch are in no
+	 * savestate (ECL_INVISIBLE): a Turbo seek runs frames without drawing them,
+	 * and a state stored on the way must be the same bytes as one stored after
+	 * the same frames drawn. Every frame drawn writes the whole picture and its
+	 * size again, and nothing reads them back, so they are only output; ares
+	 * itself draws every frame whatever the switch says. */
+	ECL_INVISIBLE uint32_t g_video[VideoWidthMax * VideoHeightMax];
+	ECL_INVISIBLE int g_videoWidth = 0, g_videoHeight = 0;
+	ECL_INVISIBLE bool g_rendering = true;
 
 	bool g_inputWasRead = false;
 	bool g_pal = false;

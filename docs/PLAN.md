@@ -1865,3 +1865,37 @@ only the dump it pins.
 Not proved: a European or a Japanese game, since none was booted; a project
 made and replayed with a file of the person's own through the window (the
 view models were driven, the window was not).
+
+## 2026-12-11: the picture handed out is in no state (Chimera's turbo states check)
+
+Chimera's Turbo seek runs frames without drawing them
+(`SetRenderingEnabled(0)`) and stores states on the way. The picture handed
+out (`g_video`), its size (`g_videoWidth`, `g_videoHeight`) and the drawing
+switch (`g_rendering`) were in memory a state holds, so a state stored on
+such a frame held the switch turned off and the last picture drawn before
+the seek, while one stored on the same frame played normally held the
+switch on and that frame's picture. The machine was the same, but the
+states were not the same bytes, and TAStudio's state history check reported
+them as bad. ares draws every frame whatever the switch says; the switch
+only skips the copy into `g_video`, which writes the whole picture and its
+size again every frame drawn, and nothing reads them back. So all four are
+now `ECL_INVISIBLE`. The size goes with the picture because it is written
+only on frames drawn. A state of the Nintendo 64 test cartridge
+(helloworld-cpu, Software renderer) at frame 250 went from 9,429,888 to
+8,180,616 bytes.
+
+The owner decided that every core's test script runs Chimera's check for
+this (user-decided, 2026-12-10): `run-frontend-gate.sh` plays helloworld-cpu
+on the Software renderer, which needs no Vulkan device, and compares the
+states at frames 80, 100 and 120 (after the picture appears) stored drawn and not drawn (`chimera-run
+--check-turbo-states`). Before the change it named `g_rendering` and
+`g_video`; with `g_video` put back into the state on purpose it failed,
+naming it. The check runs four times to the last frame given: 300 frames of
+helloworld-cpu took 10.9 seconds.
+
+Not done here: the Hardware (Vulkan) renderer. Run with `--gpu` on llvmpipe,
+the check finds its states differ in about 770 places (2,300 bytes), first
+in volk's `loadedInstance` and then in memory the symbol table does not
+name. That is the Vulkan device's own bookkeeping, not the picture handed
+out, and it may come from loading a state rather than from drawing; it is
+left for its own look.

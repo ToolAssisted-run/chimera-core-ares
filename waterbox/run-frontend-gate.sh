@@ -142,6 +142,29 @@ one "N64 helloworld"  n64 N64 helloworld-cpu.n64 120
 export ARES_PROJECT_SETTINGS='{"renderer":"software"}'
 one "N64 helloworld, Software renderer" n64 N64 helloworld-cpu.n64 120
 unset ARES_PROJECT_SETTINGS
+# A Turbo seek runs frames without drawing them and stores states on the way:
+# each must be the same bytes as a state stored after the same frames drawn
+# (the picture handed out, its size and the drawing switch are in no state).
+# The test cartridge on the Software renderer, which needs no Vulkan device.
+turbo() {
+	leg="N64 helloworld: a Turbo seek stores the states playing stores"
+	run="$chimera/build/meson-linux/chimera-run"
+	[ -x "$run" ] || { say_skip "$leg (no chimera-run at $run)"; return; }
+	w="$work/turbo"
+	rm -rf "$w"; mkdir -p "$w"
+	cp "$content/helloworld-cpu.n64" "$w/"
+	if ! ARES_PROJECT_SETTINGS='{"renderer":"software"}' python3 "$here/tests/make-project.py" "$package" n64 \
+		"$w/helloworld-cpu.n64" "$w/p.chimeraProject" 120 >"$w/mk.err" 2>&1; then
+		say_fail "$leg" "the project could not be written: $(tail -1 "$w/mk.err")"; return
+	fi
+	"$run" --project "$w/p.chimeraProject" "$package" --check-turbo-states 80,100,120 >"$w/turbo.log" 2>&1
+	if [ $? -eq 0 ] && [ "$(grep -c ': the same' "$w/turbo.log")" = 3 ]; then
+		say_pass "$leg: frames 80, 100 and 120, drawn and not drawn, are the same bytes"
+	else
+		say_fail "$leg" "$(grep -m1 ': differs' "$w/turbo.log" | cut -c14-) $(grep -m1 '^turbo-states   ' "$w/turbo.log" | cut -c16-)"
+	fi
+}
+turbo
 # The region a game is made for, which the core suggests in New Project
 # (chimera#447: a European game on the NTSC console the setting starts at
 # stayed black). The test cartridge's country is 0, which ares reads as made
