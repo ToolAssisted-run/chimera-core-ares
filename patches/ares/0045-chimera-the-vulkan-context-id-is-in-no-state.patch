@@ -1,0 +1,66 @@
+--- a/ares/n64/vulkan/vulkan.cpp
++++ b/ares/n64/vulkan/vulkan.cpp
+@@ -13,6 +13,17 @@
+ extern "C" uint64_t chimera_vk_context_id(void);
+ extern "C" void chimera_vk_forget_mappings(void);
+ extern "C" void chimera_vk_quiet(bool on);
++
++//Chimera: the bridge context the RDP's objects were made in. In no state (the
++//guest's invisible memory, miniBox's ECL_INVISIBLE): Chimera gives a new
++//context, with a new id, after every load, so a state holding it was not the
++//same bytes after two loads of one state, and Chimera's turbo states check
++//could not pass on the Vulkan renderer (Chimera's owner, 2026-12-11). After a
++//load it still holds the id from before the load, which is never the new one;
++//in a fresh process it holds the id of the device that process made, or 0:
++//the RDP is made again either way. A state taken after a load and before the
++//next frame is still told apart (stateSaving): the id here is the old one.
++static uint64_t chimeraContextId __attribute__((section(".ldata.invis"))) = 0;
+ #endif
+ 
+ namespace ares::Nintendo64 {
+@@ -56,9 +67,6 @@
+   std::condition_variable condition;
+   u32 scanoutCount = 0;
+   u32 endCount = 0;
+-
+-  //Chimera: the bridge context these objects were made in
+-  u64 contextId = 0;
+ };
+ 
+ auto Vulkan::load(Node::Object) -> bool {
+@@ -94,7 +102,7 @@
+ auto Vulkan::unload() -> void {
+   #if defined(CHIMERA_VK_BRIDGE)
+   //objects of a context that is gone are let go without a word to the host
+-  bool gone = implementation && implementation->contextId != chimera_vk_context_id();
++  bool gone = implementation && chimeraContextId != chimera_vk_context_id();
+   if(gone) chimera_vk_quiet(true);
+   if (implementation) delete implementation;
+   if(gone) { chimera_vk_quiet(false); chimera_vk_forget_mappings(); }
+@@ -135,7 +143,7 @@
+ auto Vulkan::checkContext() -> void {
+   if(!implementation) return;
+   #if defined(CHIMERA_VK_BRIDGE)
+-  if(implementation->contextId != chimera_vk_context_id()) { rebuild(); return; }
++  if(chimeraContextId != chimera_vk_context_id()) { rebuild(); return; }
+   #endif
+   if(kept.restorePending) rebuild();
+ }
+@@ -191,7 +199,7 @@
+   //state taken now is the same bytes as the one loaded.
+   if(kept.restorePending) return;
+   #if defined(CHIMERA_VK_BRIDGE)
+-  if(implementation && implementation->contextId != chimera_vk_context_id()) return;
++  if(implementation && chimeraContextId != chimera_vk_context_id()) return;
+   #endif
+   if(!implementation) return;
+   auto& processor = *implementation->processor;
+@@ -423,7 +431,7 @@
+ 
+   processor->set_validation_interface(&validator);
+   #if defined(CHIMERA_VK_BRIDGE)
+-  contextId = chimera_vk_context_id();
++  chimeraContextId = chimera_vk_context_id();
+   #endif
+ }
+ 

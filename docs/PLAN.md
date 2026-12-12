@@ -1899,3 +1899,55 @@ in volk's `loadedInstance` and then in memory the symbol table does not
 name. That is the Vulkan device's own bookkeeping, not the picture handed
 out, and it may come from loading a state rather than from drawing; it is
 left for its own look.
+
+## 2026-12-12: the Vulkan context id is in no state
+
+After every load Chimera gives a core that draws on the card a new Vulkan
+context, with a new id. paraLLEl-RDP's glue kept the id its objects were
+made in (`contextId`, a member of the object `Vulkan::Implementation`, in
+the guest's heap) to see when a load has taken those objects away. Kept in
+a state, the id made two loads of one state store different bytes, and
+Chimera's turbo states check, which compares states stored after two loads,
+could not pass on the Vulkan renderer. Chimera's owner decided (2026-12-11)
+that every core that draws on the card keeps the id out of its states. A
+new patch, `0045`, moves it out of the object into one variable in the
+guest's invisible memory (miniBox's `ECL_INVISIBLE`), in the sandboxed build
+only. After a load it still holds the id from before the load, which is
+never the new one, so the RDP is still made again; in a fresh process it
+holds the id of the device that process made, or 0, and the RDP is made
+again too. A state taken after a load and before the next frame is still
+told apart: the id there is the old one.
+
+Measured with Chimera 99aae0d5, whose bridge now gives the same Vulkan
+handles after every load of one state, on lavapipe (Mesa 25.2.8, software;
+no real card), `chimera-run --gpu --check-turbo-states 80,100,120` with the
+Hardware renderer and a movie with nothing pressed:
+
+- The about 770 places found on 2026-12-11 (volk's `loadedInstance` and
+  then the heap) were the bridge: with Chimera 99aae0d5 and a package built
+  from main, helloworld-cpu differs in 88 bytes in 17 places and
+  helloworld-rdp in 87 bytes in 17 places.
+- With patch 0045: 80 bytes in 16 places and 79 bytes in 16 places. The id
+  is gone; what is left is 256 bytes of the heap (with the names of the
+  RDRAM interface's registers beside it, `RI_MODE` and the rest), where the
+  first run after the check's first load holds zeros and the later runs
+  hold pointers. A copy of `chimera-run` that also compares two drawn runs
+  finds exactly the same places between them, so they are not Turbo's: the
+  bytes depend on what the process did before the load, not on drawing.
+  What leaves them was not found.
+- Each check: 4 runs of 120 frames in 11 to 15 seconds.
+
+So `run-frontend-gate.sh` still checks the Software renderer only (the
+workflow runs nothing with `--gpu`).
+
+The rewind against a straight run (Chimera's docs/porting-a-core.md),
+helloworld-rdp, Hardware renderer, 300 frames: RDRAM and the picture after
+frame 300 are the same in a straight run, with a state every 50 frames,
+with one rewind to frame 150, and after a load of frame 150's state in a
+fresh process. So the RDP is still made again after a load, in the same
+process and in a fresh one.
+
+Tests with patch 0045 (jaffanator01, Chimera 99aae0d5): run-gate.sh 32
+passed, 0 failed; run-frontend-gate.sh 6 passed, 0 failed, 3 skipped
+(console BIOSes), its turbo states test on the Software renderer passing;
+Chimera's test-packages 0 failed.
