@@ -145,26 +145,38 @@ unset ARES_PROJECT_SETTINGS
 # A Turbo seek runs frames without drawing them and stores states on the way:
 # each must be the same bytes as a state stored after the same frames drawn
 # (the picture handed out, its size and the drawing switch are in no state).
-# The test cartridge on the Software renderer, which needs no Vulkan device.
+# The test cartridge on the Software renderer, which needs no Vulkan device,
+# and on the Hardware renderer (paraLLEl-RDP) through Chimera's Vulkan bridge
+# (--gpu; on a computer with no graphics card, Mesa's software Vulkan,
+# lavapipe). The Hardware one says SKIP where there is no Vulkan at all.
 turbo() {
-	leg="N64 helloworld: a Turbo seek stores the states playing stores"
+	renderer="$1"
+	leg="N64 helloworld: a Turbo seek stores the states playing stores ($renderer)"
 	run="$chimera/build/meson-linux/chimera-run"
 	[ -x "$run" ] || { say_skip "$leg (no chimera-run at $run)"; return; }
-	w="$work/turbo"
+	gpu=""; [ "$renderer" = software ] || gpu="--gpu"
+	w="$work/turbo-$renderer"
 	rm -rf "$w"; mkdir -p "$w"
 	cp "$content/helloworld-cpu.n64" "$w/"
-	if ! ARES_PROJECT_SETTINGS='{"renderer":"software"}' python3 "$here/tests/make-project.py" "$package" n64 \
+	if ! ARES_PROJECT_SETTINGS="{\"renderer\":\"$renderer\"}" python3 "$here/tests/make-project.py" "$package" n64 \
 		"$w/helloworld-cpu.n64" "$w/p.chimeraProject" 120 >"$w/mk.err" 2>&1; then
 		say_fail "$leg" "the project could not be written: $(tail -1 "$w/mk.err")"; return
 	fi
-	"$run" --project "$w/p.chimeraProject" "$package" --check-turbo-states 80,100,120 >"$w/turbo.log" 2>&1
-	if [ $? -eq 0 ] && [ "$(grep -c ': the same' "$w/turbo.log")" = 3 ]; then
+	"$run" --project "$w/p.chimeraProject" "$package" $gpu --check-turbo-states 80,100,120 >"$w/turbo.log" 2>&1
+	rc=$?
+	if [ -n "$gpu" ] && grep -q '^chimera vk: no Vulkan on this machine' "$w/turbo.log"; then
+		say_skip "$leg (no Vulkan on this computer)"
+	elif [ -n "$gpu" ] && ! grep -q '^chimera vk: the bridge was handed over' "$w/turbo.log"; then
+		# a check of a renderer that never got its device proves nothing
+		say_fail "$leg" "the core was not handed a Vulkan device: $(grep -m1 '^chimera' "$w/turbo.log")"
+	elif [ $rc -eq 0 ] && [ "$(grep -c ': the same' "$w/turbo.log")" = 3 ]; then
 		say_pass "$leg: frames 80, 100 and 120, drawn and not drawn, are the same bytes"
 	else
 		say_fail "$leg" "$(grep -m1 ': differs' "$w/turbo.log" | cut -c14-) $(grep -m1 '^turbo-states   ' "$w/turbo.log" | cut -c16-)"
 	fi
 }
-turbo
+turbo software
+turbo vulkan-hw
 # The region a game is made for, which the core suggests in New Project
 # (chimera#447: a European game on the NTSC console the setting starts at
 # stayed black). The test cartridge's country is 0, which ares reads as made

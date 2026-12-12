@@ -1951,3 +1951,76 @@ Tests with patch 0045 (jaffanator01, Chimera 99aae0d5): run-gate.sh 32
 passed, 0 failed; run-frontend-gate.sh 6 passed, 0 failed, 3 skipped
 (console BIOSes), its turbo states test on the Software renderer passing;
 Chimera's test-packages 0 failed.
+
+## 2026-12-12: a short string starts as zeros (the Vulkan renderer's turbo states)
+
+The 256 bytes left above were thought to be values of the host process, which
+Chimera 414da0c9 (Chimera #810 and #811, miniBox #24 and #25) now keeps out of
+guest memory. They were not. With this core built again against that Chimera,
+`chimera-run --gpu --check-turbo-states 80,100,120` on the Hardware renderer
+still found 76 bytes in 16 places (helloworld-cpu) and 75 bytes in 16 places
+(helloworld-rdp), in the same 256 bytes of the heap. A copy of `chimera-run`
+with more ways to compare showed:
+
+- two runs from power-on in two processes, no load, store the same state
+  (0 bytes apart at frames 80 and 120), so no host value is left;
+- two runs that BOTH draw every frame, each after a load of the same state,
+  differ in the same 75 bytes, so the bytes are not Turbo's: they depend on
+  what ran before the load.
+
+What the bytes are: the names of the eight registers of the RDRAM interface
+(`RI_MODE` to `RI_BANK_STATUS`), which ares keeps in a
+`static const std::vector<string>` in `RI::Debugger::io`. That list is made
+the first time a program uses one of those registers, which is after frame 0,
+so in every run of the check it is made again after the load. nall's string
+keeps a short text in its own 24 bytes and writes only the text and the zero
+after it, and copying a string copies all 24 bytes. The names are made on the
+stack and copied into the list, so the bytes after each name held whatever
+was on the stack before: addresses in the guest's stack, heap and code. No
+state holds the stack, so after a load it holds what ran before the load.
+On the Software renderer the stack held the same bytes at that moment after
+every load, so its states did not differ.
+
+The fix is patch 0046: a nall string fills its 24 bytes with zeros when it is
+made. It is in both builds, the native reference and the sandboxed core, so
+they stay the same emulator. It costs 24 bytes written for each string made.
+Every other list of register names in the Nintendo 64 (`mi`, `vi`, `ai`,
+`pi`, `si`, `rsp`, `rdp`, `rdram`, `dd`) is made the same way, and the patch
+covers them all.
+
+Measured on jaffanator01 (Chimera 414da0c9 in its build container, lavapipe
+from Mesa 25.2.8; no real card), a movie with nothing pressed, frames 80, 100
+and 120:
+
+| | without 0046 | with 0046 |
+|---|---|---|
+| helloworld-cpu, Hardware (`--gpu`) | differs, 76 bytes in 16 places | the same (states of 98,755,244 to 98,763,436 bytes) |
+| helloworld-rdp, Hardware (`--gpu`) | differs, 75 bytes in 16 places | the same (99,152,556 to 99,160,748 bytes) |
+| helloworld-cpu, Software | the same (8,180,616 bytes) | the same (8,192,684 bytes) |
+| helloworld-rdp, Software | the same (8,680,328 bytes) | the same (8,676,012 bytes) |
+
+Each Hardware check: 4 runs of 120 frames in 7.9 s (helloworld-cpu) and
+11.4 s (helloworld-rdp).
+
+`run-frontend-gate.sh` now runs the check on the Hardware renderer too, with
+`--gpu`, as Chimera's docs/porting-a-core.md asks of a core with a renderer
+that draws on the card. It says SKIP on a computer with no Vulkan, and fails when the
+core was not handed a Vulkan device, since a check of a renderer that never
+ran proves nothing. The workflow's frontend job already installs Mesa's
+software Vulkan (`libvulkan1`, `mesa-vulkan-drivers`).
+
+Also tested with patch 0046:
+
+- The new test broken on purpose: `run-frontend-gate.sh` with the package
+  built without 0046 failed the Hardware renderer's test, "frame 80:
+  differs: 76 bytes of memory in 16 places", and passed the Software one.
+- The rewind against a straight run, helloworld-rdp, Hardware renderer,
+  `--gpu`, 300 frames: RDRAM and the picture after frame 300 are the same in
+  a straight run, with a state every 50 frames, with one rewind to frame
+  150, and after a load of frame 150's state in a fresh process.
+- run-gate.sh: 32 passed, 0 failed (in 675 s). run-frontend-gate.sh: 7
+  passed, 0 failed, 3 skipped (console BIOSes, and the PlayStation, which
+  is always skipped). Chimera's test-packages: 0 failed.
+
+Not proved: a real graphics card, and any game; only the two test
+cartridges were checked.

@@ -1,0 +1,16 @@
+--- a/nall/nall/string/allocator/adaptive.hpp
++++ b/nall/nall/string/allocator/adaptive.hpp
+@@ -20,6 +20,13 @@
+ namespace nall {
+ 
+ inline string::string() : _data(nullptr), _capacity(SSO - 1), _size(0) {
++  //Chimera: the whole small-string buffer starts as zeros. A small string
++  //writes only its text and the zero after it, and a copy copies all SSO
++  //bytes, so a string made on the stack took whatever the stack held before
++  //into the heap: the Nintendo 64 register names, made the first time a
++  //register is used. No savestate holds the stack, so the state depended on
++  //what ran before it, and two loads of one state stored different bytes.
++  memory::fill<char>(_text, SSO);
+ }
+ 
+ template<typename T>

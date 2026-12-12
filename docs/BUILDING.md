@@ -36,11 +36,14 @@ submodule `<chimera>/extern/chimera-common-minibox`.
       sudo apt-get install -y --no-install-recommends \
         meson ninja-build build-essential cmake pkg-config python3 \
         ffmpeg \
-        libgl1-mesa-dev libx11-dev libxext-dev libasound2-dev
+        libgl1-mesa-dev libx11-dev libxext-dev libasound2-dev \
+        libvulkan1 mesa-vulkan-drivers
 
   and Qt 6.12, for Chimera's window. Chimera's `tools/ci-chimera.sh`
-  installs it (from Qt's own archives, with aqt) and builds Chimera; the
-  workflow keeps Qt in `~/qt` between runs.
+  installs Qt (from Qt's own archives, with aqt) and builds Chimera; the
+  workflow keeps Qt in `~/qt` between runs. The last two packages are
+  Mesa's software Vulkan (lavapipe), for the turbo states test on the
+  Hardware renderer.
 
 ## Get the sources
 
@@ -93,7 +96,7 @@ machine they simply stay where they are.
 
 ## Build the core
 
-**Patches.** `patches/ares/` holds the patch series (44 patches). There is
+**Patches.** `patches/ares/` holds the patch series (45 patches). There is
 no separate step:
 `meson.build` runs `waterbox/apply-patches.sh` every time it configures.
 The script takes each patch file by itself:
@@ -355,6 +358,14 @@ A leg passes when the recording has the frame rate and the picture size
 the native reference reports, 44100 Hz stereo sound, and the log has no
 `sbrk heap exhausted`. The last line is
 `<n> passed, <n> failed, <n> skipped`.
+
+Two more legs run Chimera's turbo states check (`chimera-run
+--check-turbo-states 80,100,120`) on `helloworld-cpu.n64`: the states a
+Turbo seek stores, with frames not drawn, must be the same bytes as the
+states stored with every frame drawn. One leg uses the Software renderer.
+The other uses the Hardware renderer through Chimera's Vulkan bridge
+(`--gpu`); it says SKIP on a computer with no Vulkan, and fails if the
+core was not handed a Vulkan device.
 
 ### Chimera's contract tests
 

@@ -152,6 +152,9 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
+          # libvulkan1 and lavapipe (mesa-vulkan-drivers): the frontend gate
+          # runs Chimera's turbo states check on the Hardware renderer with
+          # --gpu, and a runner has no GPU
           sudo apt-get install -y --no-install-recommends \
             meson ninja-build build-essential cmake nasm pkg-config python3 \
             ffmpeg \
