@@ -110,6 +110,7 @@ jobs:
         run: |
           ./waterbox/setup-guest.sh -m "$PWD/chimera-checkout/extern/chimera-common-minibox"
           ninja -C build/meson-guest
+          python3 "$PWD/chimera-checkout/extern/chimera-common-minibox/source/guest/wbx-tp-rewrite.py" build/meson-guest/waterbox/core.wbx
 
       - name: Core gate over the free content
         # MINIBOX_DIR is for the check-wbx leg, which otherwise looks for
