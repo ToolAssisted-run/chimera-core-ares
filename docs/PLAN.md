@@ -2024,3 +2024,24 @@ Also tested with patch 0046:
 
 Not proved: a real graphics card, and any game; only the two test
 cartridges were checked.
+
+## Mega Drive / Mega CD overscan video width (2026-12-20, chimera#855)
+
+ares' Mega Drive VDP defaults to overscan output (`Screen::_overscan = true`)
+and draws `1415` pixels wide (`1495 - 80` for non-MegaLD systems) and up to
+`588` lines tall (`294 * 2` in PAL interlaced mode; `243 * 2 = 486` in NTSC
+interlaced mode). The waterbox adapter previously declared `GEN`, `32X`,
+`MCD`, and `MCD32X` at `1280x480` and clamped `VideoWidthMax = 1280` and
+`VideoHeightMax = 576` in `waterbox/machine.cpp`, slicing 135 pixels off the
+right edge of every Mega Drive and Mega CD frame (reported on Sega CD *BC
+Racers*).
+
+Raised `maxWidth` and `maxHeight` to `1415` and `588` for `GEN`, `32X`, `MCD`,
+and `MCD32X` in `waterbox/machines.h` and `waterbox/machines.json`, raised
+`VideoWidthMax` to `1415` and `VideoHeightMax` to `588` in
+`waterbox/machine.cpp`, and regenerated `waterbox/waterbox.config` via
+`waterbox/gen-config.py`. Added a regression test to `waterbox/run-gate.sh`
+using a tiny synthetic Mega Drive ROM that verifies both progressive
+(`1415x243`) and interlaced (`1415x486`) frames match between native and
+sandbox without cropping (confirmed to output `1280x243` before the fix).
+Commercial *BC Racers* was not run locally.

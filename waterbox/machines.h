@@ -295,7 +295,7 @@ namespace machines
 
 			{"GEN", "Mega Drive / Genesis", "Mega Drive", "Mega Drive", ares::MegaDrive::load,
 			 "[Sega] Mega Drive (NTSC-U)", "[Sega] Mega Drive (PAL)",
-			 1280, 480, 292, 224, "md gen smd bin", nullptr, nullptr},
+			 1415, 588, 292, 224, "md gen smd bin", nullptr, nullptr},
 
 			{"SMS", "Master System", "Master System", "Master System", ares::MasterSystem::load,
 			 "[Sega] Master System (NTSC-U)", "[Sega] Master System (PAL)",
@@ -404,7 +404,7 @@ namespace machines
 			 * and needing the three boot ROMs those processors start from. */
 			{"32X", "Mega Drive 32X", "Mega 32X", "Mega 32X", ares::MegaDrive::load,
 			 "[Sega] Mega 32X (NTSC-U)", "[Sega] Mega 32X (PAL)",
-			 1280, 480, 292, 224, "32x", nullptr, "m32xVector", false,
+			 1415, 588, 292, 224, "32x", nullptr, "m32xVector", false,
 			 0, 0, 0, 0, nullptr, nullptr, kMega32XFirmware},
 
 			/* Twice the MSX's buffer in both directions: an MSX2 has modes the
@@ -420,7 +420,7 @@ namespace machines
 			 * machine also has a cartridge slot for its RAM cart. */
 			{"MCD", "Mega CD / Sega CD", "Mega CD", "Mega CD", ares::MegaDrive::load,
 			 "[Sega] Mega CD (NTSC-U)", "[Sega] Mega CD (PAL)",
-			 1280, 480, 292, 224, "cue chd", nullptr, "megaCdBios", false,
+			 1415, 588, 292, 224, "cue chd", nullptr, "megaCdBios", false,
 			 0, 0, 0, 0, nullptr, nullptr, nullptr, "Mega CD Disc",
 			 nullptr, nullptr, nullptr, nullptr,
 			 "[Sega] Mega CD (NTSC-J)", "mcd.bios", "japan"},
@@ -447,7 +447,7 @@ namespace machines
 			{"MCD32X", "Mega CD 32X / Sega CD 32X", "Mega CD 32X", "Mega CD",
 			 ares::MegaDrive::load,
 			 "[Sega] Mega CD 32X (NTSC-U)", "[Sega] Mega CD 32X (PAL)",
-			 1280, 480, 292, 224, "cue chd", nullptr, "megaCdBios", false,
+			 1415, 588, 292, 224, "cue chd", nullptr, "megaCdBios", false,
 			 0, 0, 0, 0, nullptr, nullptr, kMegaCD32XFirmware, "Mega CD Disc",
 			 nullptr, nullptr, nullptr, nullptr,
 			 "[Sega] Mega CD 32X (NTSC-J)", "mcd.bios", "japan"},

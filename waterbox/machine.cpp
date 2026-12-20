@@ -62,8 +62,8 @@ namespace
 	/* Wide enough for the largest picture any declared machine draws; the
 	 * package's video.width/height say the same number, generated from the same
 	 * table. */
-	constexpr int VideoWidthMax = 1280;
-	constexpr int VideoHeightMax = 576;
+	constexpr int VideoWidthMax = 1415;
+	constexpr int VideoHeightMax = 588;
 	constexpr int MaxSamplesPerFrame = 4096;
 
 	char g_error[256] = "";
