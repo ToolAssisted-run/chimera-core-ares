@@ -1239,5 +1239,50 @@ else
 fi
 
 echo
+echo "== Mega Drive overscan video width is not cropped to 1280 (chimera#855) =="
+# ares' Mega Drive VDP outputs 1415-pixel overscan frames (and up to 588 lines
+# in PAL interlaced mode, 486 in NTSC interlaced). Before raising VideoWidthMax
+# and VideoHeightMax to 1415x588, the adapter clamped width to 1280 and cropped
+# 135 pixels off the right edge of every Mega Drive and Mega CD frame.
+rm -rf "$work/md-prog" "$work/md-int"
+mkdir -p "$work/md-prog" "$work/md-int"
+python3 - "$work/md-prog/test.md" "$work/md-int/test.md" <<'PYMD'
+import struct, sys
+def make_rom(interlace):
+    rom = bytearray(0x4000)
+    struct.pack_into(">II", rom, 0, 0x00FFFE00, 0x00000200)
+    for off in range(8, 0x100, 4):
+        struct.pack_into(">I", rom, off, 0x00000200)
+    rom[0x100:0x110] = b"SEGA MEGA DRIVE "
+    rom[0x1F0:0x1F3] = b"JUE"
+    code = bytearray()
+    code += struct.pack(">HI", 0x207C, 0x00C00004)
+    code += struct.pack(">HH", 0x30BC, 0x8144)
+    code += struct.pack(">HH", 0x30BC, 0x8C83 if interlace else 0x8C81)
+    code += struct.pack(">H", 0x60FE)
+    rom[0x200:0x200 + len(code)] = code
+    return rom
+open(sys.argv[1], "wb").write(make_rom(False))
+open(sys.argv[2], "wb").write(make_rom(True))
+PYMD
+for mode in prog:1415x243 int:1415x486; do
+	tag="${mode%%:*}"
+	want="${mode#*:}"
+	w="$work/md-$tag"
+	printf '{"rom":["test.md"]}' > "$w/slots"
+	printf '{"machine":"gen"}' > "$w/settings"
+	nat_out="$("$native" --machine GEN --rom "$w/test.md" --frames 10 --quiet 2>/dev/null || true)"
+	wbx_out="$("$runwbx" "$wbx" "$w" --machine GEN --frames 10 --quiet 2>/dev/null || true)"
+	nat_dim="$(echo "$nat_out" | grep -oE '[0-9]+x[0-9]+' | tail -1)"
+	wbx_dim="$(echo "$wbx_out" | grep -oE '[0-9]+x[0-9]+' | tail -1)"
+	if [ "$nat_dim" != "$want" ] || [ "$wbx_dim" != "$want" ] || [ "$nat_out" != "$wbx_out" ]; then
+		say_fail "GEN $tag outputs uncropped $want (native and sandbox match)" \
+			"native='$nat_out' sandbox='$wbx_out'"
+	else
+		say_pass "GEN $tag outputs uncropped $want (native and sandbox match)"
+	fi
+done
+
+echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
